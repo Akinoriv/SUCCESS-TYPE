@@ -1,10 +1,13 @@
 # PRISMA SCHEMA REFERENCE
 
-Скопируй эту схему в `prisma/schema.prisma` после `npx prisma init`.
+Актуальная схема базы данных проекта.
+
+## Текущая схема
 
 ```prisma
 generator client {
   provider = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {
@@ -17,6 +20,7 @@ model User {
   email           String?
   age             Int?
   gender          String?
+  profileData     Json? 
   createdAt       DateTime        @default(now())
   quizSessions    QuizSession[]
   purchases       Purchase[]
@@ -25,15 +29,26 @@ model User {
 }
 
 model QuizSession {
-  id          String       @id @default(uuid())
-  userId      String
-  quizId      String
-  startedAt   DateTime     @default(now())
-  completedAt DateTime?
-  ipAddress   String?
-  user        User         @relation(fields: [userId], references: [id])
-  answers     TestAnswer[]
-  result      QuizResult?
+  id              String       @id @default(uuid())
+  userId          String
+  quizId          String
+  startedAt       DateTime     @default(now())
+  completedAt     DateTime?
+  ipAddress       String?
+  
+  // Landing tracking
+  landingCategory String?      // "courses", "career", "general"
+  landingVariant  String?      // "courses-a", "courses-b", etc.
+  utmSource       String?      // utm_source
+  utmMedium       String?      // utm_medium
+  utmCampaign     String?      // utm_campaign
+  
+  user            User         @relation(fields: [userId], references: [id])
+  answers         TestAnswer[]
+  result          QuizResult?
+  
+  @@index([landingCategory])
+  @@index([landingVariant])
   @@map("quiz_sessions")
 }
 
@@ -78,13 +93,19 @@ model Purchase {
 
 model LandingVariant {
   id              String           @id @default(uuid())
-  name            String
-  slug            String           @unique
-  contentJson     Json
+  category        String           // "courses", "career", "general"
+  name            String           // "Courses - Вариант A"
+  slug            String           @unique // "courses-a"
+  contentJson     Json             // Hero, painPoints, CTA, colors, SEO
   isActive        Boolean          @default(true)
-  trafficSplit    Int              @default(100)
+  trafficSplit    Int              @default(50) // % трафика для A/B теста
+  views           Int              @default(0)
+  conversions     Int              @default(0)
   createdAt       DateTime         @default(now())
   userAssignments UserAssignment[]
+  
+  @@unique([category, slug])
+  @@index([category, isActive])
   @@map("landing_variants")
 }
 
@@ -98,6 +119,18 @@ model UserAssignment {
   variant    LandingVariant @relation(fields: [variantId], references: [id])
   @@unique([userId, variantId])
   @@map("user_assignments")
+}
+
+model Question {
+  id          String   @id @default(uuid())
+  order       Int      @unique
+  textDefault String
+  variations  Json     // { "default": "текст", "male": "текст для мужчин", "female": "текст для женщин" }
+  type        String   // "choice" или "scale"
+  options     Json     // { "A": { "text": "текст", "score": 1 }, "Б": {...} } или { "min": 1, "max": 10 }
+  dimension   String   // "energy" или "focus"
+  createdAt   DateTime @default(now())
+  @@map("questions")
 }
 
 model AnalyticsEvent {
@@ -114,19 +147,20 @@ model AnalyticsEvent {
 }
 ```
 
-## Применение миграций:
+## Применение миграций
 
 ```bash
-npx prisma migrate dev --name init
-```
+# Создать новую миграцию
+npx prisma migrate dev --name migration_name
 
-## Генерация Prisma Client:
+# Применить миграции в production
+npx prisma migrate deploy
 
-```bash
+# Генерация Prisma Client
 npx prisma generate
 ```
 
-## Просмотр БД в браузере:
+## Просмотр БД в браузере
 
 ```bash
 npx prisma studio
@@ -134,37 +168,25 @@ npx prisma studio
 
 ---
 
-## 📝 Последние изменения схемы
+## 📝 Структура данных в Json полях
 
-### [2024-10-28] Добавлено поле satisfactionFeedback
-
-- **Таблица:** `quiz_results`
-- **Поле:** `satisfactionFeedback String?`
-- **Назначение:** Сохранение текстовых отзывов пользователей о точности результата
-- **Миграция:** `20251028181659_add_satisfaction_feedback`
-
-### [2024-10-27] Добавлена таблица Question
-
-- **Таблица:** `questions`
-- **Поля:** `variations Json`, `options Json`, `dimension String`
-- **Назначение:** Хранение вопросов с персонализацией по полу
-
-### Структура данных в Json полях:
-
-#### QuizResult.resultData
+### QuizResult.resultData
 
 ```json
 {
-  "title": "ИМПУЛЬС",
-  "description": "Высокая энергия • Широкий фокус",
-  "scores": {
-    "energy": 22,
-    "focus": 15
-  }
+  "title": "ИМПУЛЬС ⚡",
+  "type": "impulse",
+  "description": "Живая молния успеха...",
+  "strengths": ["Скорость реакции 3000%", ...],
+  "weaknesses": ["15 открытых вкладок", ...],
+  "recommendations": ["Система 1-3-5", ...],
+  "careers": ["Sales Manager", ...],
+  "income": "150,000 - 300,000₽",
+  "timeline": "3-6 месяцев до стабильного дохода"
 }
 ```
 
-#### Question.variations
+### Question.variations
 
 ```json
 {
@@ -174,18 +196,71 @@ npx prisma studio
 }
 ```
 
-#### Question.options (для type="choice")
+### Question.options (для type="choice")
 
 ```json
 {
   "А": {
     "text": "Текст ответа",
-    "variations": {
-      "default": "Забыл про нее",
-      "male": "Забыл про нее",
-      "female": "Забыла про нее"
-    },
     "score": 4
+  },
+  "Б": {
+    "text": "Другой ответ",
+    "score": 2
   }
 }
 ```
+
+### Question.options (для type="scale")
+
+```json
+{
+  "min": 1,
+  "max": 10,
+  "labels": {
+    "1": "Поверхностно",
+    "5": "Средне",
+    "10": "Очень глубоко"
+  }
+}
+```
+
+### LandingVariant.contentJson
+
+```json
+{
+  "hero": {
+    "headline": "Заголовок",
+    "subheadline": "Подзаголовок"
+  },
+  "painPoints": [...],
+  "cta": {
+    "text": "Начать тест",
+    "color": "#FF6B6B"
+  },
+  "seo": {
+    "title": "SEO заголовок",
+    "description": "SEO описание"
+  }
+}
+```
+
+---
+
+## 🔄 Последние изменения
+
+### [2024-10-28] Добавлено поле satisfactionFeedback
+- **Таблица:** `quiz_results`
+- **Поле:** `satisfactionFeedback String?`
+- **Назначение:** Сохранение текстовых отзывов пользователей о точности результата
+- **Миграция:** `20251028181659_add_satisfaction_feedback`
+
+### [2024-10-27] Добавлена таблица Question
+- **Таблица:** `questions`
+- **Поля:** `variations Json`, `options Json`, `dimension String`
+- **Назначение:** Хранение вопросов с персонализацией по полу
+
+### [2024-10-26] Добавлены поля для landing tracking
+- **Таблица:** `quiz_sessions`
+- **Поля:** `landingCategory`, `landingVariant`, `utmSource`, `utmMedium`, `utmCampaign`
+- **Назначение:** Отслеживание источника трафика для аналитики

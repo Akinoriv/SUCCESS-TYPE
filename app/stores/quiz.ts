@@ -25,7 +25,7 @@ export const useQuizStore = defineStore("quiz", {
      * Прогресс прохождения теста в процентах
      */
     progress: (state) => {
-      const totalQuestions = 14; // TODO: получать из конфигурации
+      const totalQuestions = 12; // Новая модель: 12 вопросов
       return Math.round((state.answers.length / totalQuestions) * 100);
     },
 

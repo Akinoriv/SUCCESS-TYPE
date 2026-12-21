@@ -13,7 +13,7 @@
 
 1. **Landing Page** (A/B тест вариантов) → CTA "Начать тест"
 2. **Onboarding** → выбор пола, возраста, согласие на обработку данных
-3. **Quiz** (14 вопросов) → прогресс-бар, персонализация по полу, сохранение ответов
+3. **Quiz** (12 вопросов) → прогресс-бар, персонализация по полу, сохранение ответов
 4. **Results Page (Free)** → детальный результат (суть, суперсилы, слабости, стратегии)
 5. **Feedback** → оценка точности результата (1-5) + опциональный текстовый отзыв
 6. **Extended Report (Temporarily Free)** → 3 блока (план 30 дней, монетизация, команда)
@@ -376,10 +376,12 @@ Check cookie 'ab_variant'?
 
 ### Completed ✅
 
-- [x] Quiz questions in database (not hardcoded)
+- [x] Quiz questions in database (not hardcoded) - **12 вопросов**
 - [x] Personalization by gender (male/female)
 - [x] Satisfaction rating system
 - [x] Extended report structure (temporarily free)
+- [x] Landing tracking (landingCategory, landingVariant, UTM)
+- [x] Railway deployment configuration
 
 ### High Priority 🔥
 

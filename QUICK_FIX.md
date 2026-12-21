@@ -43,5 +43,5 @@ npx prisma db seed
 curl 'https://success-type-production.up.railway.app/api/quiz/questions'
 ```
 
-Должно вернуть 14 вопросов!
+Должно вернуть 12 вопросов!
 
